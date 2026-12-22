@@ -63,5 +63,29 @@ Kogge--Stone                      & 3.93 & 3.44 & 2.64 \\
 \subsection{Branch prediction}
 The eight-entry branch target buffer helps where branches repeat. V6 runs the kernels 12.5\% faster than V5 because the loop branches of bubble sort, array sum and the counted loop are predicted after their first iteration; on the counted loop the CPI falls from 1.40 to 1.02. On random programs, whose forward branches depend on data and whose leaf calls each return through a re-executed delay slot, V6 is 2.5\% slower than V5. The buffer costs 4.1\% area and 0.08\,ns on the fetch path in V6, and in V4 its lookup lengthens the logic delay from 2.78 to 3.19\,ns, which erases the CPI it saves.
 
+\subsection{Power and energy}
+We estimate power from gate-level simulation of each synthesized netlist on the four kernels and 40 random programs, whose final memory matched the golden model for every design point. Each cell counts its settled output toggles per cycle; energy combines the liberty internal-power tables, $\frac{1}{2}CV^2$ on the load pin capacitance of each net, the clock-pin energy of every flip-flop and the cell leakage (Tab.~\ref{tab:power}). Speed costs energy here. V5 dissipates 61.1\,mW at its 377\,MHz clock and needs 20\% more energy per instruction than V1 (217.7 against 181.6\,pJ), because every extra cycle clocks all 2,840 flip-flops. Its shorter time per instruction still gives V5 an energy-delay product 5.6\% below that of V1, the lowest of the six designs. At a common 200\,MHz clock all designs draw 30.6 to 33.1\,mW. The clock accounts for 77\% to 80\% of dynamic energy in every design, and 1,984 of the flip-flops belong to the register file, which is clocked every cycle although at most one register is written. Per-register clock gating would remove an estimated 53\% to 57\% of dynamic energy, a projection from the liberty data of the gating cell and the measured write rate of 0.64 per instruction.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{V5 is the fastest design and has the lowest energy-delay product, but V1 uses the least energy per instruction.} Gate-level power at each design's Fmax (SKY130 HD, tt, 1.8\,V).}
+\label{tab:power}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccc}
+\toprule
+ & Fmax & $P_{\mathrm{dyn}}$ & Clock & Energy/instr & EDP & EDP \\
+ & (MHz) & (mW) & share & (pJ)\,$\downarrow$ & (pJ$\cdot$ns)\,$\downarrow$ & vs.\ V1 \\
+\midrule
+V1 & 260 & 40.9 & 0.77 & \textbf{181.6} & 760 & ref. \\
+V2 & 274 & 42.0 & 0.79 & 187.9 & 783 & $+$2.9\% \\
+V3 & 315 & 49.7 & 0.80 & 197.1 & 730 & $-$4.0\% \\
+V4 & 278 & 45.4 & 0.78 & 200.1 & 839 & $+$10.3\% \\
+V5 & 377 & 61.1 & 0.80 & 217.7 & \textbf{718} & $\mathbf{-5.6\%}$ \\
+V6 & 366 & 60.6 & 0.79 & 214.5 & 725 & $-$4.6\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{Would a deeper datapath help?}
 A natural next step splits the ALU over two stages. We did not build this design, but the counters bound its benefit. Every dependence at distance one would stall for a cycle, and V5 forwards from MEM to EX on 0.096 instructions per committed instruction, so CPI would rise from 1.244 to at least 1.340. Breaking even needs a cycle at least 7.7\% shorter, yet the critical path of V5 lies in RF, which splitting EX leaves untouched. A deeper V5 would therefore need a split RF as well, and each extra stage in front of EX adds a cycle to every misprediction.

@@ -13,3 +13,10 @@ paper/main.log
 syn/*.lib
 # EE469 course-provided benchmark binaries are not redistributed
 bench/*.arm
+# gate-level netlists and simulation work (regenerate with syn/run_power_netlists.py)
+results/power/*.v
+results/power/*.json
+results/power/*.log
+results/power/cells.v
+results/power/work/
+syn/*.pkl

@@ -40,6 +40,12 @@ programs + mutation testing) and synthesized to SkyWater **sky130 HD** standard 
   distance-1 dependencies); it needs >7.7% shorter cycle to break even, but the RF
   stage already measures 2.33 ns → the pipeline is balanced at V5/V6.
 
+* **Power (gate-level, vector-based).** V5 draws 61 mW at 377 MHz and needs 20% more
+  energy per instruction than V1 (218 vs 182 pJ), but has the lowest energy-delay product
+  (−5.6% vs V1). The clock is 77–80% of dynamic power in every design; per-register clock
+  gating of the register file would save an estimated 53–57%. Every netlist also passed
+  gate-level simulation against the golden model (44/44 programs).
+
 ![area vs performance](results/pareto.png)
 ![V5 timing steps](results/v5_timing_steps.png)
 
@@ -134,9 +140,20 @@ Bugs the flow found in my own design:
   regenerated.
 * Limits: ABC's static timing (no wire parasitics, no clock skew, no input/output
   delays). Memories are ideal combinational models outside the core, so SRAM access
-  time is not in the IF/MEM stages, and V1's load→branch path is optimistic. No power
-  numbers (only area/flop count as a proxy). Next steps: OpenSTA on the netlist with
-  SDC constraints, and OpenRAM macros.
+  time is not in the IF/MEM stages, and V1's load→branch path is optimistic. Power is a
+  zero-delay, pin-capacitance estimate (see Power methodology). Next steps: OpenSTA on the
+  netlist with SDC constraints, OpenRAM macros, and real ICG insertion.
+
+## Power methodology
+
+`syn/run_power_netlists.py` writes gate-level netlists; `syn/power/run_power.py` generates
+functional Verilog models for every sky130 cell from the liberty `function`/`ff` attributes,
+simulates each netlist with Verilator, and counts settled output toggles per cell per cycle.
+Energy = liberty internal-power tables (rise/fall averaged, which cancels sky130's ±½CV² split)
++ ½CV² on the load-pin capacitance of each net + flip-flop clock-pin energy + cell leakage.
+Results are insensitive to the assumed input slew (0.05–0.2 ns changes energy by <0.3%).
+Not modelled: glitches (zero-delay activity), wire capacitance, clock tree, memories.
+Tables: [`results/power_summary.md`](results/power_summary.md).
 
 ## Running it
 
@@ -146,6 +163,9 @@ python3 sw/run.py random 1000 1        # constrained-random regression + CPI dat
 python3 sw/mutate.py                   # mutation testing
 python3 syn/run_ppa.py 2               # 72-point synthesis sweep (Yosys + sky130)
 python3 sw/analyze.py                  # tables + charts in results/
+python3 syn/run_power_netlists.py      # gate-level netlists for power
+python3 syn/power/run_power.py 40      # gate-level sim + power (4 kernels + 40 random)
+python3 sw/analyze_power.py            # power tables + clock-gating projection
 ```
 Needs Verilator ≥ 5, Yosys ≥ 0.33, Python 3, matplotlib. Run `syn/get_lib.sh` once to
 download the sky130 liberty file (from OpenROAD-flow-scripts) and build the filtered copy.
