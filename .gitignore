@@ -20,3 +20,6 @@ results/power/*.log
 results/power/cells.v
 results/power/work/
 syn/*.pkl
+# place and route runs, and the liberty files of sta/get_corners.sh
+pnr/runs/
+sta/lib/
