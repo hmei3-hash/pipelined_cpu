@@ -1,0 +1,10 @@
+strash
+map {D}
+topo
+buffer -p
+topo
+upsize {D}
+topo
+dnsize {D}
+topo
+stime -p

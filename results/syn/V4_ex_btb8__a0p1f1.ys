@@ -1,0 +1,7 @@
+read_verilog -sv -DSYNTHESIS rtl/arm_adder.sv rtl/arm_core.sv
+chparam -set BR_STAGE 1 -set RF_COMB_FWD 1 -set REDIRECT_REG 0 -set BTB_ENTRIES 8 -set ADDER 0 -set PRECOMP_TGT 1 -set FWD_PRESEL 1 -set TRACE 0 arm_core
+synth -top arm_core -flatten -noabc
+dfflibmap -liberty syn/sky130_hd_tt_filtered.lib
+abc -D 1000 -script syn/abc.script -liberty syn/sky130_hd_tt_filtered.lib
+opt_clean
+stat -liberty syn/sky130_hd_tt_filtered.lib

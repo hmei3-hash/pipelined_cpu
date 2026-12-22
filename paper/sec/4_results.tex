@@ -1,0 +1,67 @@
+\section{Results}
+\label{sec:results}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{EX resolution with a registered redirect is the fastest design despite the highest CPI.} Each micro-architecture at its fastest implementation (KS: Kogge--Stone, Skl: Sklansky, pre: precomputed targets, sel: pre-decoded bypass selects). SKY130 HD, typical corner; cycle time is logic delay plus 0.40\,ns. Times are averages over 1,000 random programs and geometric means over four kernels. Best in \textbf{bold}.}
+\label{tab:main}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcclcccccccc}
+\toprule
+ & & Loop & & & Logic & Fmax & Area & & Squash & \multicolumn{2}{c}{Time (ns)\,$\downarrow$} & \\
+\cmidrule(lr){11-12}
+ & Resolve & depth & BTB & Implementation & (ns)\,$\downarrow$ & (MHz)\,$\uparrow$ & (k\textmu m$^2$)\,$\downarrow$ & CPI\,$\downarrow$ & /instr & random & kernels & vs.\ V1 \\
+\midrule
+V1 & RF, comb.\ fwd & 1 & none & KS, pre, sel  & 3.45 & 260 & 150.4 & \textbf{1.089} & 0.000 & 649 & 1495 & ref. \\
+V2 & RF, interlock  & 1 & none & Skl, sel      & 3.25 & 274 & \textbf{142.6} & 1.142 & 0.000 & 645 & 1625 & $-$0.5\% \\
+V3 & EX             & 1 & none & Skl, pre, sel & 2.78 & 315 & 149.2 & 1.166 & 0.085 & 574 & 1414 & $-$11.6\% \\
+V4 & EX             & 1 & 8  & KS, sel       & 3.19 & 278 & 161.3 & 1.166 & 0.088 & 650 & 1470 & $+$0.1\% \\
+V5 & EX             & 2 & none & KS, pre, sel  & \textbf{2.25} & \textbf{377} & 154.3 & 1.244 & 0.170 & \textbf{511} & 1329 & $\mathbf{-21.2\%}$ \\
+V6 & EX             & 2 & 8  & KS, sel       & 2.33 & 366 & 160.6 & 1.237 & 0.164 & 524 & \textbf{1163} & $-$19.3\% \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{CPI and execution time disagree}
+The design with the lowest CPI is among the slowest (Tab.~\ref{tab:main}). V1 completes the random suite at a CPI of 1.089 because its delay slot hides every taken branch, yet its 3.45\,ns logic delay makes it the slowest clock of the six designs. V2 removes the combinational forwarding into the comparator and shortens the logic delay by 6\%, which its branch interlocks (0.054 stall cycles per instruction) almost exactly cancel. Moving resolution to EX pays because V3 trades 0.085 squashed fetches per instruction for a 19\% shorter logic delay and finishes the random suite 11.6\% sooner than V1. Registering the redirect doubles the squash rate to 0.170 per instruction and shortens the logic delay by another 19\%, so V5 is 21.2\% faster than V1 on random programs and 11.1\% faster on the kernels, for 2.6\% more area (Fig.~\ref{fig:pareto}). Load-use interlocks cost about 0.06 cycles per instruction in every design and do not change the ranking.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig/pareto.pdf}
+\caption{\textbf{Deeper redirect loops dominate on area and time.} Core area against average execution time over 1,000 random programs for each micro-architecture at its fastest implementation. V1, the course design, is orange; V5 is blue.}
+\label{fig:pareto}
+\end{figure}
+
+\subsection{Where the clock goes}
+Tracing each critical path to the flip-flop it ends at explains the ranking. In V1 the longest path ends at the program counter: it starts at the RF decoder or at the EX bypass comparator and passes through the forwarded operand, the zero test and the next-PC multiplexer. In V3 it ends at the fetch-stage pipeline register, whose load is cancelled by the same-cycle redirect. In V5 the redirect no longer appears on the critical path, which instead runs from the RF decoder through the branch-target adder into R2. Once the redirect is registered, the timing options decide the remaining gap (Fig.~\ref{fig:steps}, Tab.~\ref{tab:ablation}). Kogge--Stone adders shorten V5 from 3.20 to 2.64\,ns, and pre-decoded bypass selects take it to 2.25\,ns. Precomputing targets alone slows V5 slightly (2.72\,ns), because with the targets out of EX the bypass comparators become critical; the two options pay only in combination. The same combination shortens V1 by just 12\% from the Kogge--Stone point, because its forwarded comparator stays in the cycle.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig/v5_steps.pdf}
+\caption{\textbf{Timing closure of V5.} Critical-path logic delay after each implementation option is added. Precomputed targets help only once the bypass comparators have left EX.}
+\label{fig:steps}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Timing options shorten every design, but cannot remove the forwarded comparator of V1.} Critical-path logic delay in ns.}
+\label{tab:ablation}
+\small
+\begin{tabular}{lccc}
+\toprule
+Implementation & V1 & V3 & V5 \\
+\midrule
+behavioral \texttt{+}             & 4.39 & 3.80 & 3.20 \\
+Kogge--Stone                      & 3.93 & 3.44 & 2.64 \\
+\quad + precomputed targets       & 3.86 & 3.38 & 2.72 \\
+\quad + pre-decoded bypass selects & 3.45 & 2.85 & \textbf{2.25} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Branch prediction}
+The eight-entry branch target buffer helps where branches repeat. V6 runs the kernels 12.5\% faster than V5 because the loop branches of bubble sort, array sum and the counted loop are predicted after their first iteration; on the counted loop the CPI falls from 1.40 to 1.02. On random programs, whose forward branches depend on data and whose leaf calls each return through a re-executed delay slot, V6 is 2.5\% slower than V5. The buffer costs 4.1\% area and 0.08\,ns on the fetch path in V6, and in V4 its lookup lengthens the logic delay from 2.78 to 3.19\,ns, which erases the CPI it saves.
+
+\subsection{Would a deeper datapath help?}
+A natural next step splits the ALU over two stages. We did not build this design, but the counters bound its benefit. Every dependence at distance one would stall for a cycle, and V5 forwards from MEM to EX on 0.096 instructions per committed instruction, so CPI would rise from 1.244 to at least 1.340. Breaking even needs a cycle at least 7.7\% shorter, yet the critical path of V5 lies in RF, which splitting EX leaves untouched. A deeper V5 would therefore need a split RF as well, and each extra stage in front of EX adds a cycle to every misprediction.

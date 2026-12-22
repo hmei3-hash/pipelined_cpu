@@ -1,0 +1,15 @@
+build/
+results/work/
+results/syn/*.log
+__pycache__/
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+paper/main.log
+# SkyWater liberty files are downloaded by syn/get_lib.sh (Apache-2.0, ~12 MB)
+syn/*.lib
+# EE469 course-provided benchmark binaries are not redistributed
+bench/*.arm

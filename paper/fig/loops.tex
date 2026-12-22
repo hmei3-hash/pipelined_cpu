@@ -1,0 +1,25 @@
+% Fig. 1: three redirect loops (schematic of stated mechanisms only)
+\begin{tikzpicture}[x=1cm,y=1cm,
+  st/.style={bp/module, minimum width=0.95cm, minimum height=0.46cm, font=\sffamily\scriptsize},
+  rg/.style={draw=bpOurs, fill=bpOursFill, line width=0.7pt, minimum width=0.5cm, minimum height=0.3cm, inner sep=0pt, font=\sffamily\tiny, text=bpOurs},
+  lp/.style={-{Latex[length=1.5mm]}, line width=0.9pt},
+  lab/.style={font=\sffamily\tiny, align=left}]
+\foreach \row/\y/\name in {a/0/{(a) V1: resolve in RF, combinational forwarding}, b/-2.0/{(b) V3: resolve in EX}, c/-4.0/{(c) V5: resolve in EX, registered redirect}} {
+  \node[bp/panel] at (-0.1,\y+0.5) {\name};
+  \foreach \s/\x in {IF/0.5, RF/1.85, EX/3.2, MEM/4.55, WB/5.9} {
+    \node[st] (\row\s) at (\x,\y) {\s};
+  }
+  \foreach \p/\q in {IF/RF, RF/EX, EX/MEM, MEM/WB} { \draw[bp/flow] (\row\p) -- (\row\q); }
+}
+% (a) EX result forwarded into the RF comparator, RF steers the next fetch
+\draw[lp, bpPrior] (aEX.south) to[out=-110,in=-70] node[lab, below, text=bpPrior, pos=0.5] {fwd} (aRF.south);
+\draw[lp, bpPrior] (aRF.south west) to[out=-120,in=-60, looseness=1.3] node[lab, below, text=bpPrior, pos=0.5] {redirect} (aIF.south);
+\node[lab, text=bpPrior, anchor=north west] at (3.75,-0.4) {bypass + add + zero test\\+ next PC: one cycle, 1 edge};
+% (b) EX steers the next fetch in the same cycle
+\draw[lp, black!75] (bEX.south) to[out=-120,in=-60, looseness=0.9] node[lab, below, pos=0.5] {redirect, 1 edge} (bIF.south);
+% (c) EX decision registered, applied in the next cycle
+\node[rg] (creg) at (1.85,-4.75) {reg};
+\draw[lp, bpOurs] (cEX.south) |- (creg.east);
+\draw[lp, bpOurs] (creg.west) -| (cIF.south);
+\node[lab, text=bpOurs, anchor=west] at (3.35,-4.75) {redirect, 2 edges};
+\end{tikzpicture}

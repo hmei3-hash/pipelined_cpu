@@ -1,0 +1,29 @@
+\section{Redirect-Loop Depth in a Five-Stage Core}
+\label{sec:design}
+
+Our core executes the LEGv8 subset of the course (\texttt{ADDI}, \texttt{ADDS}, \texttt{SUBS}, \texttt{LDUR}, \texttt{STUR}, \texttt{B}, \texttt{BL}, \texttt{BR}, \texttt{CBZ}, \texttt{B.LT}) on 64-bit registers in five stages, IF, RF, EX, MEM and WB, separated by pipeline registers R1 to R4. We keep the course ISA unchanged so that its benchmark binaries run as they are: every branch has one architectural delay slot, \texttt{BL} links to its own delay slot (PC+4), and X31 reads as zero. Two decisions define a micro-architecture, the stage in which branches resolve and the redirect-loop depth (Fig.~\ref{fig:loops}); the remaining options change only the timing of a design and are described in Sec.~\ref{sec:impl}.
+
+\begin{figure}[t]
+\centering
+\input{fig/loops.tex}
+\caption{\textbf{Three redirect loops.} (a)~V1 resolves branches in RF and forwards the EX result combinationally into the comparator. One cycle must then hold the bypass, the 64-bit add, the zero test and the next-PC select (orange). (b)~V3 resolves in EX from registered operands and redirects fetch in the same cycle. (c)~V5 registers the redirect decision (blue), which deepens the loop to two clock edges and removes the comparison from the fetch path.}
+\label{fig:loops}
+\end{figure}
+
+\subsection{Hazards handled in hardware}
+The course pipeline relied on the compiler to insert NOPs after loads. Our core instead interlocks for one cycle when a load in EX feeds the instruction in RF, bypasses results from MEM and WB into EX, and writes the register file before reading it so that WB results reach RF in the same cycle. Programs therefore need no NOPs; we strip the compiler-inserted load-use NOPs from the course benchmarks and re-link their branch offsets.
+
+\subsection{Where branches resolve}
+\label{sec:placement}
+\paragraph{RF resolution (V1, V2)} With the comparator in RF, the instruction in IF is the delay slot, so a taken branch only changes the next fetch address and costs no cycle. The comparator needs operands that may still be in flight. V1 forwards the EX result and the MEM load data combinationally into the comparator, the course design. V2 forwards only from pipeline registers and stalls the branch while its producer is in EX or a load is in MEM. In V2 the combinational path is absent from the netlist rather than merely unused, so static timing analysis never sees it.
+
+\paragraph{EX resolution (V3 to V6)} Branches resolve from the normally bypassed EX operands, and the condition flags are already architectural because flag-setting instructions write them in EX. When a branch reaches EX its delay slot sits in RF, so the instruction in IF must be the successor of the slot. We compare its address with the correct successor (the target, or PC+8) and squash it on a mismatch. This check needs no prediction state, which lets one mechanism recover from both static predict-not-taken and the branch target buffer below.
+
+\paragraph{Registered redirect (V5, V6)} V3 still steers fetch with the EX comparison in the same cycle. V5 registers the decision and its target, and in the next cycle compares them with the instruction that has moved into RF, killing both it and the fetch behind it on a mismatch. The redirect loop grows from one clock edge to two and the misprediction penalty from one cycle to two, while the comparison leaves the fetch path.
+
+\subsection{Branch target buffer (V4, V6)}
+An eight-entry direct-mapped branch target buffer with two-bit counters~\cite{smith1981study,lee1984branch} is indexed by the address of the delay slot, so a hit redirects the fetch that follows the slot. Tags cover the whole 1\,KB instruction space, which rules out aliasing between branches. One case remains: because \texttt{BL} links to its own delay slot, a return re-executes that slot as an ordinary instruction, the slot hits its entry, and no branch is in flight to verify the prediction. Each fetch therefore carries a prediction bit, and RF redirects to PC+4 when a predicted instruction has no branch ahead of it in EX.
+
+\subsection{Timing options}
+\label{sec:impl}
+Three options leave cycle counts unchanged and only shorten paths, so each micro-architecture is reported at its fastest combination. Every 64-bit addition uses one adder module that is either behavioral (\texttt{+}, mapped by the tool), a Sklansky prefix adder~\cite{sklansky1960conditional} or a Kogge--Stone prefix adder~\cite{kogge1973parallel}. Precomputation moves the branch-target, PC+4 and PC+8 additions from EX into RF and registers their results in R2, which costs about 110 flip-flops after synthesis. Pre-decoded bypass selects move the forwarding comparators to RF, where the source registers of an instruction are compared with the destinations of the instructions that will occupy MEM and WB one cycle later; EX then sees a multiplexer driven directly by flip-flops.

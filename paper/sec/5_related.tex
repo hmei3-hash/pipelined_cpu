@@ -1,0 +1,8 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Pipeline depth} Hartstein and Puzak derived an optimum pipeline depth analytically and confirmed it in simulation~\cite{hartstein2002optimum}; Sprangle and Carmean added cycles to the critical loops of a Pentium~4-like model and identified branch-misprediction latency as the largest cost of deeper pipelines~\cite{sprangle2002deeper}; Hrishikesh et al.\ placed the optimum at 6 to 8 FO4 of logic per stage~\cite{hrishikesh2002optimal}. These studies vary total depth in superscalar machines with modelled delays. We hold the depth of a small in-order core fixed, vary which loop is lengthened, and take every cycle time from a synthesized netlist.
+
+\paragraph{Branch handling and prediction} Two-bit counters and branch target buffers~\cite{smith1981study,lee1984branch} and the move of branch resolution into decode~\cite{patterson2016arm,hennessy2017ca} are textbook material. Our contribution is to measure their interaction with cycle time in synthesized RTL, including a failure mode that arises when the ISA links calls to their own delay slot.
+
+\paragraph{Verification} Constrained-random instruction generators checked against an instruction-set simulator, as in riscv-dv~\cite{riscvdv}, are standard practice for processor verification, and mutation analysis~\cite{demillo1978hints} measures whether a test suite detects faults. We combine both so that every design point in the comparison is verified, and use the surviving mutants to find redundant logic.
