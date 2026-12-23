@@ -120,6 +120,11 @@ The `_nonop` benchmarks are the course programs with compiler load-use NOPs remo
   **14/14 killed.** Two survivors from earlier rounds were analysed and turned out to
   be *equivalent mutants*, i.e. redundant hardware, which was then removed.
 
+* **Bindable SVA** (`sva/`): 8 assertions with covers, silent on 7 correct configurations,
+  8 of the 14 injected bugs caught.
+* **Functional coverage** (`coverage/`): forwarding into ALU and address operands. 61.5% with
+  the random generator, 69.2% with `coverage/hazard_gen.py`.
+
 Bugs the flow found in my own design:
 1. **BTB + course ISA quirk.** `BL` links to its delay slot, so `BR X30` re-executes
    the slot as an ordinary instruction; its BTB entry then redirected fetch with no
@@ -141,8 +146,19 @@ Bugs the flow found in my own design:
 * Limits: ABC's static timing (no wire parasitics, no clock skew, no input/output
   delays). Memories are ideal combinational models outside the core, so SRAM access
   time is not in the IF/MEM stages, and V1's load→branch path is optimistic. Power is a
-  zero-delay, pin-capacitance estimate (see Power methodology). Next steps: OpenSTA on the
-  netlist with SDC constraints, OpenRAM macros, and real ICG insertion.
+  zero-delay, pin-capacitance estimate (see Power methodology). Next steps: OpenRAM macros
+  and real ICG insertion.
+
+## Place and route
+
+V5 through OpenROAD on SKY130 at 5 ns, tt corner (`pnr/`, constraints in `pnr/cpu.sdc`,
+three-corner STA in `sta/`):
+
+| Setup slack | Hold slack | Cell area | Power | Router DRC |
+|---|---|---|---|---|
+| +0.053 ns | +0.246 ns | 160,065 µm² | 51.6 mW | 0 |
+
+The ss corner does not meet 5 ns.
 
 ## Power methodology
 
@@ -166,6 +182,11 @@ python3 sw/analyze.py                  # tables + charts in results/
 python3 syn/run_power_netlists.py      # gate-level netlists for power
 python3 syn/power/run_power.py 40      # gate-level sim + power (4 kernels + 40 random)
 python3 sw/analyze_power.py            # power tables + clock-gating projection
+python3 sva/run_sva.py score           # assertions on correct and faulty CPUs
+tools/get_verilator.sh                 # newer Verilator, for covergroups
+python3 coverage/run_cov.py --hazard   # functional coverage
+pnr/pd.sh run v5m                      # RTL to GDS (Docker)
+sta/get_corners.sh && sta/sta.sh post v5m
 ```
 Needs Verilator ≥ 5, Yosys ≥ 0.33, Python 3, matplotlib. Run `syn/get_lib.sh` once to
 download the sky130 liberty file (from OpenROAD-flow-scripts) and build the filtered copy.
@@ -185,5 +206,8 @@ sw/gen_random.py    constrained-random program generator
 sw/run.py           build + regression + perf assertions
 sw/mutate.py        mutation testing
 syn/                Yosys flow, ABC script, liberty filter
+sva/                assertions for arm_core and their runner
+coverage/           hazard covergroups, generator and runner
+pnr/, sta/          OpenROAD config, SDC, three-corner STA
 results/            ppa.json, perf_*.json, summary.md, charts
 ```
